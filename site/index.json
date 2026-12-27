@@ -77,11 +77,9 @@
       "versions": [
         {
           "version": "1.0.0",
-          "publishTimestamp": 1798413045,
+          "publishTimestamp": 1798413733,
           "source": {
-            "type": "git",
-            "url": "https://github.com/x1aomuchong/dsh-wsl-terminal",
-            "commit": "dae8e01c9a9ccb63ad2a81ed7e1797bd3d3d80dc"
+            "type": "npm"
           },
           "engines": {
             "dsh": "^0.4.0-rc.1"
