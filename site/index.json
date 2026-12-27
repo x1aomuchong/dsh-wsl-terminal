@@ -1,0 +1,93 @@
+{
+  "format": 1,
+  "title": {
+    "en": "WSL plugins by x1aomuchong",
+    "zh": "x1aomuchong 的 WSL 插件"
+  },
+  "description": {
+    "en": "Plugins that bring Windows + WSL development into DeepSeek Harness.",
+    "zh": "把 Windows + WSL 开发体验带进 DeepSeek Harness 的插件。"
+  },
+  "metadata": {
+    "categories": {
+      "terminal": {
+        "title": {
+          "en": "Terminal & shell",
+          "zh": "终端与 Shell"
+        }
+      }
+    },
+    "labels": {
+      "windows": {
+        "title": {
+          "en": "Windows",
+          "zh": "Windows"
+        }
+      },
+      "wsl": {
+        "title": {
+          "en": "WSL",
+          "zh": "WSL"
+        }
+      },
+      "terminal": {
+        "title": {
+          "en": "Terminal",
+          "zh": "终端"
+        }
+      }
+    }
+  },
+  "plugins": [
+    {
+      "name": "dsh-wsl-terminal",
+      "title": {
+        "en": "WSL Terminal",
+        "zh": "WSL 终端"
+      },
+      "description": {
+        "en": "Run Linux toolchains, read and edit WSL files, open persistent bash terminals, and keep DSH workspaces in sync with WSL projects.",
+        "zh": "在 Windows 侧的 DSH 中使用 Linux 工具链、读写 WSL 文件、打开持久 bash 终端，并让 DSH 工作区跟随 WSL 项目。"
+      },
+      "icon": "icon.svg",
+      "author": "MuChen Xiao (x1aomuchong)",
+      "homepage": "https://github.com/x1aomuchong/dsh-wsl-terminal#readme",
+      "repository": {
+        "url": "https://github.com/x1aomuchong/dsh-wsl-terminal"
+      },
+      "metadata": {
+        "category": "terminal",
+        "keywords": [
+          "deepseek-harness",
+          "dsh",
+          "dsh-plugin",
+          "wsl",
+          "wsl2",
+          "windows",
+          "linux",
+          "terminal",
+          "bash"
+        ],
+        "labels": [
+          "windows",
+          "wsl",
+          "terminal"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "publishTimestamp": 1798413045,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/x1aomuchong/dsh-wsl-terminal",
+            "commit": "dae8e01c9a9ccb63ad2a81ed7e1797bd3d3d80dc"
+          },
+          "engines": {
+            "dsh": "^0.4.0-rc.1"
+          }
+        }
+      ]
+    }
+  ]
+}
