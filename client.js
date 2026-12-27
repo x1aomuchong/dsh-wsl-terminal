@@ -24,7 +24,7 @@ window.__ModuleLoader__.load({
       unsupported: '仅支持 Windows',
       unavailableHint: '请确认已安装 WSL 和至少一个发行版，然后运行 wsl --install -d Ubuntu 或刷新状态。',
       settingsTitle: '环境与工具链',
-      settingsHint: '选择 Linux 工具链读取项目文件的位置；修改后点击“应用设置”才会生效，右侧显示当前生效环境。',
+      settingsHint: '选择 Linux 工具链读取项目文件的位置；点击“应用设置”后生效，并切换到对应工作区。',
       distroLabel: 'WSL 发行版',
       distroHint: '代理与工作台命令都在这个发行版中运行。',
       selectDistro: '选择发行版',
@@ -81,6 +81,7 @@ window.__ModuleLoader__.load({
       asideDistro: '发行版',
       asideLinuxRoot: 'Linux 根目录',
       asideWindowsView: 'Windows 视图',
+      asideWorkspace: 'DSH 工作区',
       uncHint: 'Windows 视图是 UNC 地址，仅供查看或在其他 Windows 应用中使用；代理读写 WSL 项目请使用 wsl_fs。',
       asideKernel: '内核',
       asideUser: 'WSL 用户',
@@ -102,6 +103,8 @@ window.__ModuleLoader__.load({
       safetyTitle: '安全边界',
       safetyBody: 'WSL 命令与终端以 WSL 用户的权限运行，不受 DSH 的 Windows 沙箱限制；DSH 的审批策略仍然生效。只读会话会拒绝 WSL 执行、文件写入与持久终端。',
       persistenceNotice: '设置仅在本次运行中保留：{message}',
+      workspaceSyncError: '左侧工作区未同步：{message}',
+      workspaceOpenError: '设置已生效，但无法打开对应工作区：{message}',
       none: '无',
       unknown: '未知',
     }
@@ -120,7 +123,7 @@ window.__ModuleLoader__.load({
       unsupported: 'Windows only',
       unavailableHint: 'Make sure WSL and at least one distribution are installed, then run wsl --install -d Ubuntu or refresh the status.',
       settingsTitle: 'Environment & toolchain',
-      settingsHint: 'Choose where the Linux toolchain reads project files. Changes take effect after you apply settings; the right column shows the active environment.',
+      settingsHint: 'Choose where the Linux toolchain reads project files. Applying settings also switches to the matching workspace.',
       distroLabel: 'WSL distribution',
       distroHint: 'Agent and workbench commands run in this distribution.',
       selectDistro: 'Select a distribution',
@@ -177,6 +180,7 @@ window.__ModuleLoader__.load({
       asideDistro: 'Distribution',
       asideLinuxRoot: 'Linux root',
       asideWindowsView: 'Windows view',
+      asideWorkspace: 'DSH workspace',
       uncHint: 'The Windows view is a UNC address for inspection or other Windows apps; agents should use wsl_fs for this WSL project.',
       asideKernel: 'Kernel',
       asideUser: 'WSL user',
@@ -198,6 +202,8 @@ window.__ModuleLoader__.load({
       safetyTitle: 'Security boundary',
       safetyBody: 'WSL commands and terminals run with the WSL user\'s permissions, outside DSH\'s Windows sandbox; DSH approval still applies. Read-only sessions refuse WSL execution, file writes, and persistent terminals.',
       persistenceNotice: 'Settings last only for this run: {message}',
+      workspaceSyncError: 'Sidebar workspace not synced: {message}',
+      workspaceOpenError: 'Settings applied, but the workspace could not be opened: {message}',
       none: 'None',
       unknown: 'Unknown',
     }
@@ -299,6 +305,7 @@ window.__ModuleLoader__.load({
 .dsh-wsl-kv-row dt { font-size:12px; color:var(--dsw-alias-label-secondary); }
 .dsh-wsl-kv-row dd { margin:0; font-size:12px; color:var(--dsw-alias-label-primary); overflow-wrap:anywhere; }
 .dsh-wsl-kv-row dd.mono { font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size:11.5px; }
+.dsh-wsl-workspace-path { display:block; margin-top:2px; font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size:11px; color:var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
 .dsh-wsl-tool-list { display:flex; flex-wrap:wrap; gap:6px; margin:0; padding:0; list-style:none; }
 .dsh-wsl-tool { display:inline-flex; align-items:center; gap:5px; padding:2px 7px; border:1px solid var(--dsw-alias-border-l1); border-radius:6px; background:var(--dsw-alias-bg-base); font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:11px; color:var(--dsw-alias-label-primary); }
 .dsh-wsl-tool[data-available="false"] { color:var(--dsw-alias-label-secondary); border-style:dashed; }
@@ -477,7 +484,7 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function WslPage({ t: injectedT }) {
+    function WslPage({ t: injectedT, openWorkspace, ensureWorkspace }) {
       const t = typeof injectedT === 'function' ? injectedT : (key, params) => {
         let template = en[key] || key
         if (params) template = template.replace(/\{(\w+)\}/g, (match, name) => (name in params ? String(params[name]) : match))
@@ -512,6 +519,7 @@ window.__ModuleLoader__.load({
       const inputRef = useRef(null)
       const scrollRef = useRef(null)
       const consoleRef = useRef(null)
+      const syncedWorkspacePathRef = useRef(null)
 
       const adoptState = useCallback((state, overwriteDraft) => {
         savedRef.current = state
@@ -519,18 +527,30 @@ window.__ModuleLoader__.load({
         if (overwriteDraft || !dirtyRef.current) setDraft(draftFromState(state))
       }, [])
 
+      const syncWorkspaceView = useCallback((state) => {
+        const workspace = state?.workspace
+        if (!workspace?.path || workspace.path === syncedWorkspacePathRef.current || typeof ensureWorkspace !== 'function') return
+        syncedWorkspacePathRef.current = workspace.path
+        void Promise.resolve()
+          .then(() => ensureWorkspace(workspace.path))
+          .catch(() => {
+            if (syncedWorkspacePathRef.current === workspace.path) syncedWorkspacePathRef.current = null
+          })
+      }, [ensureWorkspace])
+
       const loadInitial = useCallback(async () => {
         setInitialLoading(true)
         setLoadError(null)
         try {
           const data = await apiRequest('state')
           adoptState(data.state, true)
+          syncWorkspaceView(data.state)
         } catch (error) {
           setLoadError(error instanceof Error ? error.message : String(error))
         } finally {
           setInitialLoading(false)
         }
-      }, [adoptState])
+      }, [adoptState, syncWorkspaceView])
 
       const pollState = useCallback(async () => {
         try {
@@ -541,13 +561,14 @@ window.__ModuleLoader__.load({
           const sameRoots = previous !== null && previous.windowsRoot === data.state.windowsRoot
             && previous.resolvedWslRoot === data.state.resolvedWslRoot
           adoptState(data.state, false)
+          syncWorkspaceView(data.state)
           if (previous !== null && (!sameMode || !sameDistro || !sameRoots)) {
             setNotice({ kind: 'ok', text: tRef.current('refreshedNotice') })
           }
         } catch {
           /* polling is best-effort; explicit refresh reports failures */
         }
-      }, [adoptState])
+      }, [adoptState, syncWorkspaceView])
 
       useEffect(() => {
         void loadInitial()
@@ -570,6 +591,7 @@ window.__ModuleLoader__.load({
         try {
           const data = await apiRequest('action', { action: 'refresh' })
           adoptState(data.state, false)
+          syncWorkspaceView(data.state)
           setNotice({ kind: 'ok', text: tRef.current('refreshedNotice') })
         } catch (error) {
           setNotice({ kind: 'error', text: tRef.current('networkError', { message: error instanceof Error ? error.message : String(error) }) })
@@ -577,12 +599,14 @@ window.__ModuleLoader__.load({
         } finally {
           setRefreshing(false)
         }
-      }, [adoptState, refreshing])
+      }, [adoptState, refreshing, syncWorkspaceView])
 
       const applySettings = useCallback(async () => {
         if (saving || savedRef.current === null) return
+        const changed = dirtyRef.current
         setSaving(true)
         setNotice(null)
+        let nextState
         try {
           const data = await apiRequest('action', {
             action: 'save',
@@ -593,19 +617,38 @@ window.__ModuleLoader__.load({
               wslRoot: draft.wslRoot.trim(),
             },
           })
-          adoptState(data.state, true)
+          nextState = data.state
+          adoptState(nextState, true)
+          syncedWorkspacePathRef.current = nextState.workspace?.path ?? null
           setNotice({
             kind: 'ok',
-            text: data.state.persisted === false
-              ? tRef.current('ephemeralNotice', { message: data.state.persistenceError || tRef.current('unknown') })
+            text: nextState.persisted === false
+              ? tRef.current('ephemeralNotice', { message: nextState.persistenceError || tRef.current('unknown') })
               : tRef.current('savedNotice'),
           })
         } catch (error) {
           setNotice({ kind: 'error', text: tRef.current('saveError', { message: error instanceof Error ? error.message : String(error) }) })
+          return
         } finally {
           setSaving(false)
         }
-      }, [adoptState, draft, saving])
+        if (!changed) return
+        if (nextState.workspace?.workspaceId && typeof openWorkspace === 'function') {
+          try {
+            await openWorkspace(nextState.workspace.workspaceId, nextState.workspace.path)
+          } catch (error) {
+            setNotice({
+              kind: 'error',
+              text: tRef.current('workspaceOpenError', { message: error instanceof Error ? error.message : String(error) }),
+            })
+          }
+        } else if (!nextState.workspace?.workspaceId) {
+          setNotice({
+            kind: 'error',
+            text: tRef.current('workspaceSyncError', { message: nextState.workspaceError || tRef.current('unknown') }),
+          })
+        }
+      }, [adoptState, draft, openWorkspace, saving])
 
       const resetDraft = useCallback(() => {
         if (savedRef.current === null) return
@@ -930,6 +973,13 @@ window.__ModuleLoader__.load({
                         h('dt', null, t('asideWindowsView')),
                         h('dd', { className: 'mono' }, saved.windowsView || t('none')),
                       ),
+                      saved.workspace ? h('div', { className: 'dsh-wsl-kv-row' },
+                        h('dt', null, t('asideWorkspace')),
+                        h('dd', null,
+                          h('span', null, saved.workspace.title),
+                          h('span', { className: 'dsh-wsl-workspace-path' }, saved.workspace.path),
+                        ),
+                      ) : null,
                       saved.status?.kernel ? h('div', { className: 'dsh-wsl-kv-row' },
                         h('dt', null, t('asideKernel')),
                         h('dd', { className: 'mono' }, saved.status.kernel),
@@ -939,6 +989,9 @@ window.__ModuleLoader__.load({
                         h('dd', null, saved.status.user),
                       ) : null,
                     ),
+                    !saved.workspace && saved.workspaceError ? h('p', {
+                      className: 'dsh-wsl-tool-note', 'data-missing': 'true',
+                    }, t('workspaceSyncError', { message: saved.workspaceError })) : null,
                     saved.mode === 'wsl' ? h('p', {
                       className: 'dsh-wsl-aside-text', style: { marginTop: 9 },
                     }, t('uncHint')) : null,
@@ -1019,10 +1072,28 @@ window.__ModuleLoader__.load({
           locale: NS,
           label: () => t('panel'),
         }, WslIcon))
+        const openWorkspace = async (workspaceId, path) => {
+          const uiWorkspace = ctx.get?.('uiWorkspace')
+          if (uiWorkspace?.openWorkspace === undefined) throw new Error('当前客户端不支持切换工作区')
+          // Ensure this browser's Workspace model knows the id before navigating;
+          // the unary create is idempotent and merges the returned Workspace.
+          const workspacesService = ctx.get?.('workspaces')
+          if (workspacesService?.create !== undefined && typeof path === 'string') {
+            try {
+              await workspacesService.create({ path })
+            } catch { /* the follow stream may still deliver the Workspace */ }
+          }
+          await uiWorkspace.openWorkspace(workspaceId)
+        }
+        const ensureWorkspace = async (path) => {
+          const workspacesService = ctx.get?.('workspaces')
+          if (workspacesService?.create !== undefined && typeof path === 'string') await workspacesService.create({ path })
+        }
         ctx.slots.inject('main', () => ctx.slots.register({
           name: 'main',
           key: PANEL_ID,
           locale: NS,
+          inject: () => ({ openWorkspace, ensureWorkspace }),
         }, WslPage))
       },
     }

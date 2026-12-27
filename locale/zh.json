@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "WSL 终端",
-    "description": "在左侧栏加入 WSL 终端入口。通过工作台选择已安装的 WSL 发行版、运行 Linux 命令，并在 Windows 文件系统（Linux 工具链经 /mnt 访问项目）与 WSL 文件系统（使用 wsl_fs 读写项目）之间切换共享开发环境。代理会获得 wsl_exec、wsl_fs、wsl_environment 与 wsl_terminal 工具，用于 Linux 命令、WSL 文件与持久 bash 会话。WSL 命令与终端以 WSL 用户权限在 DSH 的 Windows 沙箱之外运行，只读会话会被拒绝。设置保存在 DSH 存储中。"
+    "description": "在左侧栏加入 WSL 终端入口。通过工作台选择已安装的 WSL 发行版、运行 Linux 命令，并在 Windows 文件系统（Linux 工具链经 /mnt 访问项目）与 WSL 文件系统（使用 wsl_fs 读写项目）之间切换共享开发环境。应用设置时会创建或复用一个 DSH 工作区并切换过去：WSL 模式使用对应 WSL 目录的 UNC 视图，并在左侧工作区显示为“WSL · 文件夹名”。代理会获得 wsl_exec、wsl_fs、wsl_environment 与 wsl_terminal 工具，用于 Linux 命令、WSL 文件与持久 bash 会话。WSL 命令与终端以 WSL 用户权限在 DSH 的 Windows 沙箱之外运行，只读会话会被拒绝。设置保存在 DSH 存储中。"
   }
 }

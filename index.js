@@ -1,4 +1,4 @@
-/** Host plugin: shared WSL environment, panel routes, agent tools, and the persistent `wsl` terminal backend. */
+/** Host plugin: shared WSL environment, panel routes, sidebar workspace sync, and agent tools. */
 
 import { buildGuidance } from './lib/guidance.js'
 import { WslManager } from './lib/manager.js'
@@ -24,6 +24,9 @@ export function apply(ctx, config = {}) {
 
   ctx.inject(['subprocess'], (subprocessCtx) => {
     manager.setSubprocess(subprocessCtx.get('subprocess'))
+  })
+  ctx.inject(['workspaceRegistry'], (workspaceCtx) => {
+    manager.setWorkspaceRegistry(workspaceCtx.get('workspaceRegistry'))
   })
 
   let disposePrompt

@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "WSL Terminal",
-    "description": "Adds a WSL Terminal entry to the left sidebar. From its workbench, choose an installed WSL distribution, run Linux commands, and switch the shared development environment between the Windows filesystem (Linux tools reach the project through /mnt) and the WSL filesystem (use wsl_fs inside WSL). The agent receives wsl_exec, wsl_fs, wsl_environment, and wsl_terminal tools for Linux commands, WSL files, and persistent WSL bash sessions. WSL commands and terminals run with the WSL user's permissions outside DSH's Windows sandbox, and read-only sessions are refused. Settings are stored in DSH storage."
+    "description": "Adds a WSL Terminal entry to the left sidebar. From its workbench, choose an installed WSL distribution, run Linux commands, and switch the shared development environment between the Windows filesystem (Linux tools reach the project through /mnt) and the WSL filesystem (use wsl_fs inside WSL). Applying settings creates or reuses and opens the matching DSH workspace: in WSL mode it uses the UNC view of the WSL directory and appears in the left workspace list as “WSL · folder”. The agent receives wsl_exec, wsl_fs, wsl_environment, and wsl_terminal tools for Linux commands, WSL files, and persistent WSL bash sessions. WSL commands and terminals run with the WSL user's permissions outside DSH's Windows sandbox, and read-only sessions are refused. Settings are stored in DSH storage."
   }
 }

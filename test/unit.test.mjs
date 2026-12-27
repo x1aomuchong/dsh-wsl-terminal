@@ -8,6 +8,7 @@ import {
   wslToWindowsPath,
 } from '../lib/wsl-path.js'
 import { BoundedTextBuffer, TerminalSanitizer } from '../lib/terminal-session.js'
+import { WslManager } from '../lib/manager.js'
 
 test('path normalization collapses separators and dot segments', () => {
   assert.equal(normalizePosix('/a//b/./c/../d/'), '/a/b/d')
@@ -79,4 +80,57 @@ test('bounded buffer trims by lines and bytes and reports truncation', () => {
   assert.equal(consumed.delta, 'fghij')
   assert.equal(bytes.snapshot().text, '')
   assert.equal(bytes.snapshot().truncated, false)
+})
+
+test('workspace sync maps WSL roots to titled UNC workspaces and Windows roots to local workspaces', async () => {
+  const created = []
+  const registry = {
+    async create(path, title) {
+      created.push({ path, title })
+      return {
+        id: `workspace-${created.length}`,
+        title: title ?? 'dsh-wsl-terminal',
+        defaultEnvironmentId: 'environment',
+      }
+    },
+    environments: { mainDirectory: () => created.at(-1).path },
+  }
+  const manager = Object.create(WslManager.prototype)
+  manager.ctx = { get: name => (name === 'workspaceRegistry' ? registry : undefined) }
+  manager.workspaceRegistry = registry
+  manager.workspaceChain = Promise.resolve()
+  manager.workspaceInfo = null
+  manager.workspaceError = null
+  manager.probe = { available: true, home: '/home/me' }
+  manager.state = {
+    mode: 'wsl',
+    distro: 'Ubuntu-24.04',
+    windowsRoot: 'D:\\work\\app',
+    wslRoot: '/home/me/app',
+  }
+
+  const wslInfo = await manager.syncWorkspace()
+  assert.equal(wslInfo.mode, 'wsl')
+  assert.equal(wslInfo.title, 'WSL · app')
+  assert.equal(wslInfo.path, '\\\\wsl.localhost\\Ubuntu-24.04\\home\\me\\app')
+  assert.deepEqual(created.at(-1), {
+    path: '\\\\wsl.localhost\\Ubuntu-24.04\\home\\me\\app',
+    title: 'WSL · app',
+  })
+
+  manager.state = { ...manager.state, mode: 'windows' }
+  const windowsInfo = await manager.syncWorkspace()
+  assert.equal(windowsInfo.mode, 'windows')
+  assert.equal(windowsInfo.path, 'D:\\work\\app')
+  assert.deepEqual(created.at(-1), { path: 'D:\\work\\app', title: undefined })
+
+  manager.workspaceRegistry = {
+    async create() { throw new Error('workspace feed unavailable') },
+    environments: { mainDirectory: () => '' },
+  }
+  manager.state = { ...manager.state, mode: 'wsl' }
+  const failed = await manager.syncWorkspace()
+  assert.equal(failed, null)
+  assert.equal(manager.workspaceInfo, null)
+  assert.match(manager.workspaceError, /workspace feed unavailable/)
 })
