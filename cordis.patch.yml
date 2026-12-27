@@ -1,0 +1,3 @@
+- insert:
+    - id: wsl-terminal
+      name: '@local/dsh-wsl-terminal'
