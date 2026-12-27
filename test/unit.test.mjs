@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import {
   expandTilde,
@@ -133,4 +134,23 @@ test('workspace sync maps WSL roots to titled UNC workspaces and Windows roots t
   assert.equal(failed, null)
   assert.equal(manager.workspaceInfo, null)
   assert.match(manager.workspaceError, /workspace feed unavailable/)
+})
+
+test('published package identity is consistent across the manifest, patch, and client loader', async () => {
+  const read = (relative) => readFile(new URL(`../${relative}`, import.meta.url), 'utf8')
+  const pkg = JSON.parse(await read('package.json'))
+  assert.equal(pkg.name, 'dsh-wsl-terminal')
+  assert.equal(pkg.private, undefined)
+  assert.equal(pkg.license, 'MIT')
+  assert.equal(pkg.dsh.bundle.patch, './cordis.patch.yml')
+  assert.equal(pkg.exports['./client'], './client.js')
+  assert.match(await read('cordis.patch.yml'), /name:\s*'dsh-wsl-terminal'/)
+  assert.match(await read('client.js'), /id:\s*'dsh-wsl-terminal'/)
+  for (const file of ['LICENSE', 'README.md', 'README.zh-CN.md', 'icon.svg']) {
+    assert.ok((await read(file)).length > 0, `${file} should not be empty`)
+  }
+  const en = JSON.parse(await read('locale/en.json'))
+  const zh = JSON.parse(await read('locale/zh.json'))
+  assert.equal(typeof en.meta.title, 'string')
+  assert.equal(typeof zh.meta.title, 'string')
 })

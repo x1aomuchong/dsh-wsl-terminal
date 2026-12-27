@@ -1,81 +1,188 @@
-# WSL 终端（DSH 插件）
+# WSL Terminal for DeepSeek Harness
 
-为 Windows 侧的 DeepSeek Harness（DSH）提供一个带左侧栏入口的 WSL 工作台。代理可以运行 WSL 中的 Linux 命令、读写 WSL 文件、打开持久 WSL bash 会话，并在两种工具链文件系统模式之间切换：
+English | [简体中文](README.zh-CN.md)
 
-- **Windows 文件系统模式**：项目文件留在 Windows。DSH 内置的 `read` / `write` / `edit` 等文件工具继续使用 Windows 路径；Linux 工具链通过 WSL 的 `/mnt/<盘符>/...` 访问同一目录。`wsl_exec` 默认跟随调用它的会话目录。
-- **WSL 文件系统模式**：项目位于 WSL 发行版内部（例如 `/home/you/app`）。文件操作使用 `wsl_fs`，Linux 命令通过 `wsl_exec` 运行，`wsl_terminal` 打开的持久终端默认位于所选 WSL 根目录；DSH 左侧栏会出现对应的 **WSL · 文件夹名** 工作区，应用设置后会直接切换过去。
+[![npm version](https://img.shields.io/npm/v/dsh-wsl-terminal?color=0f766e)](https://www.npmjs.com/package/dsh-wsl-terminal)
+[![License: MIT](https://img.shields.io/badge/license-MIT-0f766e.svg)](LICENSE)
+[![DSH](https://img.shields.io/badge/DSH-%5E0.4.0--rc.1-0f766e.svg)](#requirements)
 
-## 安装
+Give **Windows-side DeepSeek Harness (DSH)** a real WSL workbench: a sidebar entry, a one-click switch between Windows and WSL filesystems, and agent tools that run Linux commands, read and edit WSL files, and keep persistent bash terminals. In WSL mode, DSH's own workspace list and new sessions follow your WSL project folder too.
 
-1. 打开 DSH 的 **插件（Plugins）** 页面，选择 **添加插件 / Add plugin**。
-2. 选择本地插件目录 `D:\dsh-wsl-terminal`（本目录）。
-3. 安装并启用后，左侧栏会出现 **WSL 终端** 入口；点击进入 **WSL 工作台**。
+![WSL Terminal demo: open the workbench, apply WSL mode, and DSH switches to the WSL workspace](docs/assets/demo.gif)
 
-插件要求 DSH `^0.4.0-rc.1`，当前安装版本为 `0.4.0-rc.1`。需要 Windows 上已安装 WSL 2 和至少一个发行版（例如 `Ubuntu-24.04`）。
+## Why use it
 
-## 工作台用法
+- **Use Linux toolchains from DSH on Windows** — run `node`, `npm`, `python3`, `git`, `gcc`, `make`, and anything else installed in WSL through `wsl_exec`.
+- **Keep projects where they belong** — work on Windows projects through WSL's `/mnt/<drive>/...` mount, or switch to a project stored entirely inside WSL.
+- **Sessions that follow the project** — applying WSL settings creates or reuses a DSH workspace named `WSL · <folder>` using the folder's `\\wsl.localhost\<distro>\...` view, opens it, and starts a blank session there.
+- **Persistent terminals and file tools** — `wsl_terminal` keeps an interactive bash session for builds, REPLs, and debuggers; `wsl_fs` reads, writes, edits, and lists files inside WSL.
+- **Zero runtime dependencies** — the plugin is plain ESM + a browser module, with no build step and no npm dependencies.
+- **No telemetry** — the plugin adds no analytics and makes no network requests of its own.
 
-1. 在 **环境与工具链** 中选择 WSL 发行版和文件系统模式，填写对应根目录，然后点击 **应用设置**。保存前插件会实际检查 Windows 目录、WSL 目录，以及 WSL 是否能看见映射后的 Windows 目录；保存成功后会切换到与所选模式、根目录对应的 DSH 工作区。
-2. 下方 **Linux 工具链终端** 会在当前生效环境的根目录中通过 `bash -lc` 执行命令，你可以直接输入 `node --version`、`python3 --version` 等命令并查看输出、退出码和耗时。
-3. 右侧显示当前生效环境、对应的 DSH 工作区、Linux 工具链探测结果、活动的代理 WSL 会话与安全边界。面板每 7 秒从 Host 读取一次状态；WSL 连接健康度会在手动 **刷新状态** 或应用设置时重新探测，连接胶囊会显示上次探测时间。
+## Requirements
 
-修改是全局的（对当前 DSH profile 生效），并且会立即更新之后请求中给代理的 WSL 使用规则。工作台表单中的修改只有点击 **应用设置** 后才生效。
+- Windows 10 or 11 with WSL 2 and at least one installed distribution, for example Ubuntu 24.04.
+- DeepSeek Harness with `engines.dsh` matching `^0.4.0-rc.1` (tested on DSH `0.4.0-rc.1`, Windows Desktop).
+- A DSH profile with the standard workspace, storage, and subprocess services. The panel also uses the DSH workspace service to sync the sidebar workspace; without it, everything except workspace sync still works.
 
-## 工作区同步
+Check WSL from PowerShell:
 
-- 点击 **应用设置** 后，插件会确保当前根目录对应的 DSH 工作区存在，并切换到该工作区（通常是复用或新建一个空白会话）：
-  - **WSL 模式**：用 WSL 根目录在 Windows 下的 `\\wsl.localhost\<发行版>\...` 视图注册工作区，标题为 `WSL · <文件夹名>`。左侧工作区列表会显示它，并在新会话的目录信息中显示 WSL 路径。
-  - **Windows 模式**：切回配置的 Windows 根目录工作区（例如 `dsh-wsl-terminal`）。
-- 根目录对应的 UNC 路径是 DSH 工作区的身份和会话目录；但 DSH 原生 Windows 文件工具、Windows shell 与变更差异视图在 WSL 路径上并不可靠。**实际读写、构建和测试仍由 `wsl_fs`、`wsl_exec`、`wsl_terminal` 在 WSL 项目根目录完成。**
-- 每个根目录保留一个持久工作区记录；切换根目录或切回 Windows 模式不会自动删除旧的 WSL 工作区，可在 DSH 工作区菜单中自行管理。
-- 如果当前 profile 未提供工作区服务，或 UNC 工作区创建失败，模式设置仍会保存并生效，面板右侧会显示“DSH 工作区未同步”的原因。
+```powershell
+wsl --status
+wsl -l -v
+wsl -d Ubuntu-24.04 -- bash -lc "node --version; python3 --version"
+```
 
-## 代理能力
+## Install
 
-| 名称 | 用途 |
-|---|---|
-| `wsl_environment` | `action: "get"` 查看当前环境；`action: "set"` 修改并持久化 `mode`、`distro`、`windows_root`、`wsl_root`。 |
-| `wsl_exec` | 通过 WSL 运行一条 `bash -lc` 命令，返回 stdout、stderr、退出码、耗时与截断标记。可用 `cwd` 覆盖目录，用 `timeout_ms` 设置超时（最长 600000 ms）。 |
-| `wsl_fs` | 在 WSL 中执行 `list` / `read` / `write` / `edit` / `stat` / `mkdir`。`write` 会创建父目录；`edit` 默认要求唯一匹配，可设 `replace_all: true`。 |
-| `wsl_terminal` | 用 `open` / `send` / `read` / `signal` / `close` / `list` 管理按代理隔离的持久 WSL bash 终端；`open` 返回 `session_id` 和启动输出。 |
+### From npm (recommended)
 
-代理也会收到随当前模式变化的 `WSL toolchain` 系统提示段，告诉它当前应使用 Windows 原生文件工具还是 `wsl_fs`，以及 `wsl_exec` / `wsl_terminal` 的默认目录。
+1. Open **Plugins** in the DSH sidebar.
+2. Choose **Add plugin**, enter the package name `dsh-wsl-terminal`, and confirm **Install**.
+3. Keep the bundle enabled. **WSL 终端** (WSL Terminal) appears in the left sidebar; open it to reach the **WSL 工作台** (WSL workbench).
 
-## 限制与安全边界
+Pin a version with `dsh-wsl-terminal@1.0.0` if you need a reproducible install.
 
-- WSL 命令、`wsl_fs` 中的 Linux 工具以及 `wsl` 持久终端都以 **WSL 用户的权限** 运行，**不受 DSH 的 Windows 沙箱限制**。DSH 的工具审批策略仍然生效；只读会话会拒绝 `wsl_exec`、`wsl_fs` 写入和 `wsl` 终端。
-- `workspace-write` 模式下，`wsl_fs` 写入按当前工作区根目录做路径约束（并允许 `/tmp`），但 Linux 命令本身以及通过符号链接逃逸的写入无法被 Windows 沙箱限制；不要把 WSL 工具当作沙箱隔离手段。
-- `wsl_fs` 读取上限为 2 MiB，不读取二进制文件；`wsl_exec` 的 stdout 与 stderr 各自默认保留末尾 64 KiB，超出后标记为已截断。
-- 持久 WSL 终端是面向行的 bash 会话（`TERM=dumb`），启动时会加载 WSL 用户的登录环境（`/etc/profile`、`~/.profile` 等）以复用同一套工具链路径，但适合 REPL、构建、调试器等，不支持全屏 TUI 交互。终端会话在 DSH 进程退出或插件重载后消失。
-- Windows 文件系统模式依赖 WSL 的 `/mnt` 自动挂载；若 WSL 看不到映射目录，应用设置时会得到明确错误。
-- 如果 WSL 服务返回 `E_UNEXPECTED` 等异常，插件会自动重试一次；仍失败时请运行 `wsl --shutdown` 后重试。
+### From source
 
-## 配置
+```powershell
+git clone https://github.com/x1aomuchong/dsh-wsl-terminal.git
+cd dsh-wsl-terminal
+node --test test/*.test.mjs
+```
 
-插件行可以接受以下可选配置作为初始默认值（在 **应用设置** 后，后续以保存的选择为准）：
+Then in DSH choose **Plugins → Add plugin** and enter the absolute path of the cloned directory. DSH links local bundles, so source changes reload when the profile recomposes.
 
-| 字段 | 默认值 | 说明 |
+### From Discover (experimental plugin indexes)
+
+1. In **Plugins**, open **Experimental plugins** and enable **Custom plugin indexes**.
+2. Open the new **Discover** tab, choose **Add index source**, and enter:
+   ```
+   https://x1aomuchong.github.io/dsh-wsl-terminal/index.json
+   ```
+3. Search for **WSL Terminal**, open its page, and install the listed version.
+
+DSH ships no official index; Discover lists only index sources you add yourself. The index in this repository is maintained by the plugin author, so check the source shown in the install confirmation.
+
+## Quick start
+
+1. Open **WSL 终端** in the sidebar. The workbench shows the WSL distribution, detected Linux tools, the active DSH workspace, and the current security boundary.
+2. Under **环境与工具链** (Environment & toolchain), pick the distribution and one of the two filesystem modes, fill in the matching root, then click **应用设置** (Apply settings).
+3. DSH saves the settings and switches to the workspace for that root. In WSL mode, a blank session opens inside `WSL · <folder>`; its session directory is the `\\wsl.localhost\...` view of the WSL root.
+4. Ask the agent to work in the project. For example:
+
+   > This project lives in WSL. Inspect `package.json` with `wsl_fs`, add a small test, run `npm test` with `wsl_exec`, and fix any failures.
+
+5. Use the **Linux 工具链终端** console at the bottom of the workbench for quick one-off commands such as `node --version` or `python3 --version`. For interactive agent terminals, ask the agent to use `wsl_terminal`.
+
+![WSL workbench showing the WSL filesystem mode, detected tools, and the synced DSH workspace](docs/assets/workbench.webp)
+
+## How it works
+
+| | Windows filesystem mode | WSL filesystem mode |
 |---|---|---|
-| `mode` | `windows` | `windows` 或 `wsl`。 |
-| `distro` | 自动选择第一个已安装发行版 | WSL 发行版名称。 |
-| `windowsRoot` | 用户主目录 | Windows 项目根目录（工作台与无会话代理调用使用；有会话时 Windows 模式默认跟随会话目录）。 |
-| `wslRoot` | `~` | WSL 项目根目录，保存时解析为绝对路径。 |
-| `maxOutputBytes` | `65536` | 单次命令每个输出流（stdout / stderr）保留的 UTF-8 字节上限。 |
-| `commandTimeoutMs` | `120000` | 默认命令超时。 |
-| `terminalTimeoutMs` | `30000` | 持久终端单次发送等待上限。 |
-| `terminalIdleSilenceMs` | `2500` | 无提示符且输出静默多久后判定为推断空闲。 |
-| `terminalStartupTimeoutMs` | `20000` | 持久终端启动超时。 |
+| Where project files live | On Windows, for example `D:\work\app` | Inside WSL, for example `/home/you/app` |
+| DSH built-in `read` / `write` / `edit` | Continue to use Windows paths | Not reliable on WSL paths; use `wsl_fs` |
+| Linux toolchain access | Through `/mnt/d/work/app` | Directly at the WSL root |
+| Default directory for board commands | Configured Windows root | Configured WSL root |
+| Default `wsl_exec` directory for an agent | The calling session's Windows directory mapped under `/mnt/<drive>` | Configured WSL root |
+| Default persistent terminal directory | Session directory mapped under `/mnt`, or configured Windows root | Configured WSL root |
+| DSH workspace created or reused | The Windows root workspace (for example `dsh-wsl-terminal`) | `WSL · <folder>` using the root's UNC view |
 
-选择的模式、发行版和根目录通过 DSH 的 `storage` 键值后端保存在单元 `wsl_terminal` 中；若 profile 没有可用存储，工作台会提示设置仅在本次运行中保留，保存成功提示也会明确说明本次运行未持久化。
+Changes are global to the current DSH profile and immediately update the tool guidance for later model requests. The workbench form only takes effect after you click **应用设置**; the 7-second status poll never overwrites unsaved edits. WSL connection health is re-probed when you refresh or apply settings.
 
-## 文件结构
+### Workspace sync
 
-- `index.js`：Host 插件入口，注册工具、路由、工作区同步与提示段。
-- `client.js`：浏览器侧模块，注册左侧栏图标与主面板，不依赖任何 DSH 客户端 UI 包。
-- `lib/manager.js`：共享 WSL 环境状态、持久化、校验、DSH 工作区同步、命令与文件操作。
-- `lib/terminal-session.js`：持久 WSL bash 终端会话（由 Host 侧的 `wsl_terminal` 工具驱动）。
-- `lib/wsl-process.js`、`lib/wsl-path.js`：WSL 进程封装与路径转换。
-- `lib/tools.js`、`lib/routes.js`、`lib/guidance.js`：代理工具、面板 HTTP 路由和模型提示。
-- `icon.svg`、`locale/*.json`：插件图标和中英文显示元数据。
+- Applying settings creates or reuses the workspace for the active root with DSH's `workspaceRegistry.create`.
+- In WSL mode the workspace path is the root's Windows view, `\\wsl.localhost\<distro>\...`, and the title is `WSL · <folder>`. The plugin also ensures the browser's workspace list knows about that workspace and then opens it, so the sidebar and the new blank session are in the right place right away.
+- Switching back to Windows mode opens the configured Windows workspace again.
+- One workspace record is kept per root. Older `WSL · ...` workspaces are not deleted when you change roots; manage them from DSH's workspace menu.
+- If workspace creation fails or the profile has no workspace service, the mode and root still save. The workbench reports the sync error instead of rolling back your settings.
+- The UNC path is used as the workspace identity and session directory. **DSH's native Windows file tools, Windows shell, and diff views are not reliable on WSL paths; keep using `wsl_fs`, `wsl_exec`, and `wsl_terminal` for actual WSL project work.**
 
-运行单元测试：`node --test test/*.test.mjs`。
+![DSH workspace list with WSL · xiaomuchong selected and a blank session](docs/assets/workspace.webp)
+
+## Agent tools
+
+| Tool | What it does |
+|---|---|
+| `wsl_environment` | `action: "get"` inspects the selection, tools, DSH workspace, and terminals. `action: "set"` changes and persists `mode`, `distro`, `windows_root`, and `wsl_root`. |
+| `wsl_exec` | Runs one command in WSL via `bash -lc` and returns stdout, stderr, exit code, duration, and truncation flags. Override the directory with `cwd`; set `timeout_ms` up to 600000 ms. |
+| `wsl_fs` | Performs `list`, `read`, `write`, `edit`, `stat`, and `mkdir` in WSL. `write` creates parent directories; `edit` requires a unique match unless `replace_all: true`. |
+| `wsl_terminal` | Manages per-agent persistent WSL bash sessions with `open`, `send`, `read`, `signal`, `close`, and `list`. `open` returns a `session_id` and startup output. |
+
+The plugin also adds a mode-aware **WSL toolchain** system-prompt section so the model knows which filesystem tools to use and where commands start by default.
+
+Example prompts:
+
+- “Create a minimal Node.js project in this WSL workspace, add a test, run it with `npm test` via `wsl_exec`, and summarize the files.”
+- “The project is stored in WSL. Search for `TODO` with `wsl_exec`, read the matching files with `wsl_fs`, and propose edits.”
+- “Open a persistent WSL terminal in this project, start the dev server there, and show me the last 50 lines of output.”
+
+## Safety and limitations
+
+- **WSL runs outside DSH's Windows sandbox.** WSL commands, Linux tools called through `wsl_fs`, and persistent WSL terminals run with the WSL user's permissions. DSH's tool approval policy still applies, but a Windows filesystem sandbox does not constrain processes inside WSL.
+- **Read-only sessions are refused.** `wsl_exec`, `wsl_fs` writes/mkdir, and persistent terminals are rejected in read-only sessions.
+- **`workspace-write` is only a partial boundary.** `wsl_fs` checks workspace containment for writes (and allows `/tmp`), but arbitrary Linux commands and writes through symlinks cannot be contained by the Windows sandbox. Do not treat these tools as a security sandbox for untrusted code.
+- **Output limits.** `wsl_fs` reads up to 2 MiB and skips binary files. `wsl_exec` keeps the last 64 KiB of stdout and stderr by default and marks truncated output.
+- **Line-oriented terminals.** Persistent WSL terminals use `TERM=dumb` and load the WSL user's login environment (`/etc/profile`, `~/.profile`, and so on). They are good for REPLs, builds, and debuggers, not full-screen TUI applications. Terminal sessions disappear when the DSH process exits or the plugin reloads.
+- **Windows mode needs `/mnt` automount.** If WSL cannot see the mapped folder, applying settings returns an explicit error.
+- **WSL hiccups are retried once.** On errors such as `E_UNEXPECTED`, the plugin retries once; if the failure persists, run `wsl --shutdown` and try again.
+- **Compatibility.** `engines.dsh` is `^0.4.0-rc.1`. DSH is still in release-candidate stage; report compatibility issues on GitHub.
+
+## Configuration
+
+The bundle row accepts these optional defaults. After you click **应用设置**, the saved selection is authoritative.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `mode` | `windows` | `windows` or `wsl`. |
+| `distro` | First installed distribution | WSL distribution name. |
+| `windowsRoot` | User home directory | Windows project root for the workbench and calls without a session; with a session, Windows mode follows the session directory. |
+| `wslRoot` | `~` | WSL project root, resolved to an absolute path when saved. |
+| `maxOutputBytes` | `65536` | UTF-8 byte cap per output stream (stdout / stderr) for one command. |
+| `commandTimeoutMs` | `120000` | Default command timeout. |
+| `terminalTimeoutMs` | `30000` | Maximum wait for one persistent-terminal send. |
+| `terminalIdleSilenceMs` | `2500` | Output silence after which a missing shell prompt is treated as likely idle. |
+| `terminalStartupTimeoutMs` | `20000` | Persistent-terminal startup timeout. |
+
+The selected mode, distribution, and roots are persisted through DSH's `storage` backend under unit `wsl_terminal`. If a profile has no usable storage, the workbench warns that settings last only for this run.
+
+## Troubleshooting
+
+| Symptom | What to try |
+|---|---|
+| Workbench shows WSL unavailable | Run `wsl -l -v` and `wsl --status`; start the distribution once (`wsl -d <distro>`), then refresh the workbench. |
+| `E_UNEXPECTED` or a WSL service error | Run `wsl --shutdown`, reopen WSL, then apply settings again. |
+| “WSL cannot see this Windows directory” | Confirm `/mnt` automount is enabled in `/etc/wsl.conf` and that the mapped directory exists. |
+| Sidebar workspace not synced | Check the workbench notice. Your mode and roots are still saved; ensure the profile has the workspace service and that `\\wsl.localhost\<distro>\...` is reachable. |
+| Built-in `read` / `write` fail in a WSL workspace | Expected on WSL UNC paths. Use `wsl_fs`, `wsl_exec`, and `wsl_terminal`. |
+| Agent terminal has no colors or TUI rendering | Persistent terminals are line-oriented (`TERM=dumb`). Use them for REPLs, builds, and debuggers. |
+
+## Development
+
+```powershell
+node --test test/*.test.mjs       # unit tests
+npm pack --dry-run                # inspect publish contents
+python scripts/build-demo-assets.py --workbench <workbench.png> --workspace <workspace.png> --out docs/assets
+```
+
+Repository layout:
+
+- `index.js` — Host entry: tools, routes, workspace sync, prompt section.
+- `client.js` — browser module registering the sidebar icon and the WSL workbench; no DSH client package dependency.
+- `lib/manager.js` — shared state, persistence, validation, workspace sync, commands, and file operations.
+- `lib/terminal-session.js` — persistent WSL bash sessions used by `wsl_terminal`.
+- `lib/wsl-process.js`, `lib/wsl-path.js` — WSL process wrapper and path conversion.
+- `lib/tools.js`, `lib/routes.js`, `lib/guidance.js` — agent tools, workbench HTTP routes, and model guidance.
+- `icon.svg`, `locale/*.json` — icon and English / Chinese display metadata.
+- `scripts/build-demo-assets.py` — builds the README screenshots and demo GIFs from real DSH captures; see [scripts/README.md](scripts/README.md).
+- `site/index.json` and `.github/workflows/pages.yml` — the self-hosted DSH plugin index and its GitHub Pages deployment.
+
+## Contributing
+
+Issues and pull requests are welcome: [github.com/x1aomuchong/dsh-wsl-terminal/issues](https://github.com/x1aomuchong/dsh-wsl-terminal/issues). Please include your DSH version, Windows version, WSL distribution, and the exact workbench or tool error when reporting a problem.
+
+## License
+
+[MIT](LICENSE) © 2026 MuChen Xiao. This is a community plugin, not an official DeepSeek release.

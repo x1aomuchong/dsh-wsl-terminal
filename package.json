@@ -1,9 +1,34 @@
 {
-  "name": "@local/dsh-wsl-terminal",
+  "name": "dsh-wsl-terminal",
   "version": "1.0.0",
-  "private": true,
-  "description": "WSL terminal and Linux toolchain environment selector for Windows-side DeepSeek Harness.",
+  "description": "WSL terminal, Linux toolchain, and workspace sync for Windows-side DeepSeek Harness (DSH).",
+  "license": "MIT",
+  "author": "MuChen Xiao <x1aomuchong@outlook.com>",
+  "homepage": "https://github.com/x1aomuchong/dsh-wsl-terminal#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/x1aomuchong/dsh-wsl-terminal.git"
+  },
+  "bugs": {
+    "url": "https://github.com/x1aomuchong/dsh-wsl-terminal/issues"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "wsl",
+    "wsl2",
+    "windows",
+    "linux",
+    "terminal",
+    "bash"
+  ],
   "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "pack:check": "npm pack --dry-run",
+    "validate:index": "node scripts/validate-market-index.mjs"
+  },
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -18,10 +43,19 @@
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
-    "README.md"
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE",
+    "docs/assets"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "engines": {
     "dsh": "^0.4.0-rc.1"
+  },
+  "devDependencies": {
+    "@deepseek-ai/dsh-plugin-market-index": "0.4.0-rc.1"
   },
   "dsh": {
     "bundle": {
